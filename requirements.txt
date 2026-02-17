@@ -1,0 +1,16 @@
+# Web scraping
+requests==2.31.0        # Makes HTTP requests (like visiting a website programmatically)
+beautifulsoup4==4.12.3  # Parses HTML so we can extract data from web pages
+lxml==5.1.0             # Fast HTML/XML parser that BeautifulSoup can use as a backend
+
+# Browser automation (for JavaScript-heavy sites)
+selenium==4.17.2        # Controls a real browser programmatically
+
+# Data handling
+pandas==2.2.0           # Powerful data manipulation library (think Excel in Python)
+
+# Retry logic
+tenacity==8.2.3         # Retry logic for failed requests
+
+# Fake user agents (so websites don't block us)
+fake-useragent==1.4.0   # Generates realistic browser user-agent strings
