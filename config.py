@@ -110,6 +110,7 @@ CSV_COLUMNS = [
     "owner_name",           # Current property owner
     "owner_mailing_address",  # Where the owner receives mail (may differ)
     "phone_number",         # Found via skip tracing
+    "email",                # Found via email pattern generation + verification
     "distress_type",        # "foreclosure", "tax_lien", "pre_foreclosure"
     "sale_date",            # When the foreclosure sale is scheduled
     "amount_owed",          # How much is owed (mortgage balance, tax amount)

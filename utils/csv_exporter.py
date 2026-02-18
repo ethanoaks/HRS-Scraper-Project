@@ -195,8 +195,11 @@ def print_summary(properties):
 
     total = len(properties)
     with_phone = sum(1 for p in properties if p.get("phone_number"))
+    with_email = sum(1 for p in properties if p.get("email"))
     with_address = sum(1 for p in properties if p.get("property_address"))
     with_amount = sum(1 for p in properties if p.get("amount_owed"))
+    # "Contactable" = has at least a phone OR email
+    contactable = sum(1 for p in properties if p.get("phone_number") or p.get("email"))
 
     print("\n" + "=" * 60)
     print("  SCRAPING RESULTS SUMMARY")
@@ -204,8 +207,11 @@ def print_summary(properties):
     print(f"  Total properties found:    {total}")
     print(f"  With addresses:            {with_address}")
     print(f"  With amounts owed:         {with_amount}")
+    print(f"  With email addresses:      {with_email}")
     print(f"  With phone numbers:        {with_phone}")
-    print(f"  Skip trace hit rate:       {with_phone/total*100:.1f}%" if total > 0 else "")
+    print(f"  Contactable (email/phone): {contactable}")
+    if total > 0:
+        print(f"  Contact hit rate:          {contactable/total*100:.1f}%")
     print("=" * 60)
 
     # Show the first 5 properties as a preview
@@ -216,6 +222,7 @@ def print_summary(properties):
         print(f"\n  [{i}] Case: {prop.get('case_number', 'N/A')}")
         print(f"      Address: {prop.get('property_address', 'N/A')}")
         print(f"      Owner:   {prop.get('owner_name', 'N/A')}")
+        print(f"      Email:   {prop.get('email', 'Not found')}")
         print(f"      Phone:   {prop.get('phone_number', 'Not found')}")
         print(f"      Amount:  ${prop.get('amount_owed', 'N/A')}")
         print(f"      Sale:    {prop.get('sale_date', 'N/A')}")

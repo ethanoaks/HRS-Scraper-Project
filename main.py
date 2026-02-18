@@ -5,8 +5,9 @@ main.py - The main orchestrator for the Distressed Property Scraper.
 This is the script you actually RUN. It coordinates all the pieces:
 1. Scrapes foreclosure listings from Orange County, FL
 2. Enriches them with property details from the Property Appraiser
-3. Skip traces to find owner phone numbers
-4. Exports everything to a CSV file
+3. Finds owner email addresses via pattern generation + verification
+4. Skip traces to find owner phone numbers
+5. Exports everything to a CSV file
 
 USAGE:
     # Run with default settings (scrape + enrich + skip trace + export)
@@ -42,6 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from scrapers.orange_county import OrangeCountyForeclosureScraper
 from scrapers.property_enricher import PropertyEnricher
+from scrapers.email_finder import EmailFinder
 from scrapers.skip_tracer import SkipTracer
 from utils.csv_exporter import export_to_csv, export_with_pandas, print_summary
 
@@ -108,9 +110,10 @@ def parse_arguments():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python main.py                      # Full pipeline: scrape + enrich + skip trace + export
-  python main.py --scrape-only        # Just scrape, no enrichment or skip tracing
-  python main.py --no-skip-trace      # Scrape + enrich, but skip the phone lookup
+  python main.py                      # Full pipeline: scrape + enrich + email + skip trace + export
+  python main.py --scrape-only        # Just scrape, no enrichment or contact finding
+  python main.py --no-skip-trace      # Skip phone lookup (email still runs)
+  python main.py --no-email           # Skip email finder
   python main.py --max-pages 10       # Scrape more pages (default: 5)
   python main.py -v                   # Verbose output (shows DEBUG messages)
   python main.py --output leads.csv   # Custom output filename
@@ -137,6 +140,12 @@ Examples:
         "--no-enrich",
         action="store_true",
         help="Skip the property enrichment step",
+    )
+
+    parser.add_argument(
+        "--no-email",
+        action="store_true",
+        help="Skip the email finder step",
     )
 
     parser.add_argument(
@@ -170,8 +179,9 @@ def main():
     PIPELINE:
     1. SCRAPE:  Get foreclosure listings from public records
     2. ENRICH:  Add property details (address, value) from appraiser
-    3. TRACE:   Find phone numbers via skip tracing
-    4. EXPORT:  Save everything to CSV
+    3. EMAIL:   Find owner emails via pattern generation + verification
+    4. TRACE:   Find phone numbers via skip tracing
+    5. EXPORT:  Save everything to CSV
 
     Each step is optional and can be skipped via command-line flags.
     """
@@ -191,7 +201,7 @@ def main():
     # =========================================================================
     # STEP 1: SCRAPE foreclosure listings
     # =========================================================================
-    print("\n[Step 1/4] Scraping foreclosure listings...")
+    print("\n[Step 1/5] Scraping foreclosure listings...")
     logger.info("Starting scraping phase...")
 
     try:
@@ -222,7 +232,7 @@ def main():
     # STEP 2: ENRICH with property appraiser data
     # =========================================================================
     if not args.scrape_only and not args.no_enrich:
-        print("\n[Step 2/4] Enriching with property details...")
+        print("\n[Step 2/5] Enriching with property details...")
         try:
             enricher = PropertyEnricher()
             properties = enricher.enrich_properties(properties)
@@ -231,13 +241,28 @@ def main():
             logger.error(f"Enrichment failed: {e}")
             print(f"  Warning: Enrichment failed ({e}). Continuing without it.")
     else:
-        print("\n[Step 2/4] Skipping enrichment (--scrape-only or --no-enrich)")
+        print("\n[Step 2/5] Skipping enrichment (--scrape-only or --no-enrich)")
 
     # =========================================================================
-    # STEP 3: SKIP TRACE for phone numbers
+    # STEP 3: FIND EMAIL ADDRESSES
+    # =========================================================================
+    if not args.scrape_only and not args.no_email:
+        print("\n[Step 3/5] Finding email addresses...")
+        print("  (Generating likely emails + verifying with Gravatar/SMTP)")
+        try:
+            email_finder = EmailFinder()
+            properties = email_finder.find_all(properties)
+        except Exception as e:
+            logger.error(f"Email finding failed: {e}")
+            print(f"  Warning: Email finder failed ({e}). Continuing without it.")
+    else:
+        print("\n[Step 3/5] Skipping email finder (--scrape-only or --no-email)")
+
+    # =========================================================================
+    # STEP 4: SKIP TRACE for phone numbers
     # =========================================================================
     if not args.scrape_only and not args.no_skip_trace:
-        print("\n[Step 3/4] Skip tracing for phone numbers...")
+        print("\n[Step 4/5] Skip tracing for phone numbers...")
         print("  (This may be slow - searching free public records...)")
         try:
             tracer = SkipTracer()
@@ -247,12 +272,12 @@ def main():
             logger.error(f"Skip tracing failed: {e}")
             print(f"  Warning: Skip tracing failed ({e}). Continuing without it.")
     else:
-        print("\n[Step 3/4] Skipping skip trace (--scrape-only or --no-skip-trace)")
+        print("\n[Step 4/5] Skipping skip trace (--scrape-only or --no-skip-trace)")
 
     # =========================================================================
-    # STEP 4: EXPORT to CSV
+    # STEP 5: EXPORT to CSV
     # =========================================================================
-    print("\n[Step 4/4] Exporting to CSV...")
+    print("\n[Step 5/5] Exporting to CSV...")
 
     try:
         # Try pandas export first (more features), fall back to basic csv
